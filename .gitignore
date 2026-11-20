@@ -1,0 +1,13 @@
+bin/
+obj/
+dist/
+.vs/
+*.user
+TestResults/
+
+# Personal / runtime files (never publish)
+snippets.ini
+politer.ini
+politer.log*
+politer.session
+History/

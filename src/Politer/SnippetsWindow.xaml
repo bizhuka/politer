@@ -1,0 +1,70 @@
+<Window x:Class="Politer.SnippetsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Politer snippets" Width="680" Height="600" MinWidth="540" MinHeight="420"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Bg}" Foreground="{DynamicResource Fg}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True">
+    <DockPanel Margin="22,14,22,18">
+        <!-- Title -->
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Snippets" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock x:Name="Intro" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+
+        <!-- Footer: file + Save/Cancel -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Style="{StaticResource BaseButton}" Content="Cancel" IsCancel="True" Click="Cancel_Click"/>
+                <Button Style="{StaticResource PrimaryButton}" Content="Save" Click="Save_Click"/>
+            </StackPanel>
+            <Button Style="{StaticResource BaseButton}" Content="Open file" Margin="0" Padding="10,5" Click="OpenFile_Click"
+                    ToolTip="Edit snippets.ini in your text editor. Politer reloads it automatically."/>
+            <TextBlock x:Name="Status" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"
+                       Margin="10,0,8,0" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+
+        <!-- Options -->
+        <Border DockPanel.Dock="Bottom" Margin="0,14,0,0" Padding="14,10,14,12" CornerRadius="10"
+                Background="{DynamicResource Surface}">
+            <StackPanel>
+                <CheckBox x:Name="OnEmptyBox" Margin="0,2,0,0">
+                    <TextBlock x:Name="OnEmptyText" TextWrapping="Wrap"/>
+                </CheckBox>
+                <DockPanel Margin="0,10,0,0">
+                    <TextBlock Text="Insert by" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"
+                               Width="70"/>
+                    <RadioButton x:Name="PasteMode" Style="{StaticResource Segment}" GroupName="mode" Content="Pasting"
+                                 Padding="12,4" ToolTip="Fast, keeps line breaks. Uses the clipboard for a moment (kept out of Win+V history), then restores it."/>
+                    <RadioButton x:Name="TypeMode" Style="{StaticResource Segment}" GroupName="mode" Content="Typing"
+                                 Padding="12,4" ToolTip="Sends keystrokes. Works in fields that block paste; never touches the clipboard."/>
+                    <TextBlock x:Name="ModeHint" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"
+                               Margin="6,0,0,0" TextWrapping="Wrap"/>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Column headers -->
+        <Grid DockPanel.Dock="Top" Margin="0,16,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="180"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Name (shown in the picker)" Foreground="{DynamicResource Muted}" FontSize="12" Margin="2,0,0,0"/>
+            <TextBlock Grid.Column="1" Foreground="{DynamicResource Muted}" FontSize="12" Margin="10,0,0,0"
+                       Text="Value (inserted) — \n new line, \t tab, \\ backslash"/>
+            <CheckBox Grid.Column="2" x:Name="RevealAll" Content="Show values" FontSize="12" Foreground="{DynamicResource Muted}"
+                      Checked="RevealAll_Changed" Unchecked="RevealAll_Changed" Margin="0,0,4,0"/>
+        </Grid>
+
+        <!-- Rows -->
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <StackPanel x:Name="Rows"/>
+                <Button Style="{StaticResource BaseButton}" Content="+  Add snippet" HorizontalAlignment="Left"
+                        Margin="0,6,0,0" Click="Add_Click" ToolTip="Ctrl+N"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
