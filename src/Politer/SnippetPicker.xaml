@@ -49,9 +49,8 @@
             <!-- Header -->
             <DockPanel Grid.Row="0" Background="Transparent" MouseLeftButtonDown="Header_MouseDown" Margin="4,0,0,8">
                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="✕" ToolTip="Close (Esc)" Click="Close_Click"/>
-                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="⚙" ToolTip="Edit snippets"
-                        Click="Edit_Click" FontSize="15"/>
-                <TextBlock Text="✦" Foreground="{DynamicResource Accent}" FontSize="16" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE713;" ToolTip="Edit snippets"
+                        Click="Edit_Click" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Padding="8,5"/>
                 <TextBlock Text="Snippets" FontWeight="SemiBold" Foreground="{DynamicResource Fg}" VerticalAlignment="Center"/>
                 <TextBlock x:Name="SourceText" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"
                            Margin="10,1,0,0" TextTrimming="CharacterEllipsis"/>

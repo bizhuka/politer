@@ -5,7 +5,7 @@ using Politer.Core.Text;
 
 namespace Politer;
 
-public enum CaptureFailure { None, KeysHeld, FocusChanged, NothingCopied }
+public enum CaptureFailure { None, FocusChanged, NothingCopied }
 
 /// <summary>Where the selected text came from and how to put the rewrite back.</summary>
 public abstract class RewriteTarget
@@ -91,30 +91,65 @@ public sealed class ClipboardTarget : RewriteTarget
     public override string SourceLabel => "Plain text · pasted back with Ctrl+V";
 
     private static readonly TimeSpan KeyReleaseTimeout = TimeSpan.FromSeconds(10);
+    /// <summary>Most apps answer Ctrl+C within a few ms; after this long the selection is most likely empty.</summary>
+    private static readonly TimeSpan QuickCopyWait = TimeSpan.FromMilliseconds(200);
+    /// <summary>Slow apps (Electron, Office) still get this long; a copy that late replaces the snippet picker.</summary>
     private static readonly TimeSpan CopyTimeout = TimeSpan.FromSeconds(1);
 
-    /// <param name="onKeysStillHeld">Called once if the user keeps the shortcut's keys down, so they can be told to let go.</param>
-    public static async Task<(ClipboardTarget? Target, CaptureFailure Failure)> CaptureAsync(IntPtr hwnd, Action? onKeysStillHeld = null)
+    /// <summary>
+    /// Copies the selection right away, even while the shortcut's keys are still down (they're released for the
+    /// app in the same keystroke batch). When nothing arrives within <see cref="QuickCopyWait"/> the result is
+    /// <see cref="CaptureFailure.NothingCopied"/> plus a <see cref="LateCopy"/> that keeps watching for a slow app.
+    /// </summary>
+    public static async Task<(ClipboardTarget? Target, CaptureFailure Failure, LateCopy? Late)> CaptureAsync(IntPtr hwnd)
     {
-        if (!await KeyWait.UntilReleasedAsync(Native.AnyModifierHeld, KeyReleaseTimeout, TimeSpan.FromMilliseconds(250), onKeysStillHeld))
-            return (null, CaptureFailure.KeysHeld);
-        // Releasing Win can open Start, and the user may have switched away while holding the keys.
-        if (Native.GetForegroundWindow() != hwnd) return (null, CaptureFailure.FocusChanged);
+        if (Native.GetForegroundWindow() != hwnd) return (null, CaptureFailure.FocusChanged, null);
 
         var backup = ClipboardBackup.Save();
         uint seq = Native.GetClipboardSequenceNumber();
-        Native.SendCtrl('C');
-        string? text = null;
+        Native.SendCtrlReleasingModifiers('C');
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        while (sw.Elapsed < CopyTimeout && Native.GetClipboardSequenceNumber() == seq) await Task.Delay(15);
+        while (sw.Elapsed < QuickCopyWait && Native.GetClipboardSequenceNumber() == seq) await Task.Delay(10);
         if (Native.GetClipboardSequenceNumber() != seq)
         {
-            await Task.Delay(30);
-            text = ClipboardBackup.Try(() => Clipboard.ContainsText() ? Clipboard.GetText() : null);
+            var target = await ReadCopiedAsync(hwnd, backup);
+            return target != null ? (target, CaptureFailure.None, null) : (null, CaptureFailure.NothingCopied, null);
         }
+        return (null, CaptureFailure.NothingCopied, new LateCopy(hwnd, backup, seq, CopyTimeout - sw.Elapsed));
+    }
+
+    private static async Task<ClipboardTarget?> ReadCopiedAsync(IntPtr hwnd, ClipboardBackup backup)
+    {
+        await Task.Delay(30);
+        string? text = ClipboardBackup.Try(() => Clipboard.ContainsText() ? Clipboard.GetText() : null);
         backup.Restore();
-        if (string.IsNullOrWhiteSpace(text)) return (null, CaptureFailure.NothingCopied);
-        return (new ClipboardTarget(text) { Window = hwnd, Anchor = Native.CaretPosition(hwnd) }, CaptureFailure.None);
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        return new ClipboardTarget(text) { Window = hwnd, Anchor = Native.CaretPosition(hwnd) };
+    }
+
+    /// <summary>Watches for a Ctrl+C answer that came in after the quick wait. Cancel it once the user acts.</summary>
+    public sealed class LateCopy
+    {
+        private readonly CancellationTokenSource _cts = new();
+        public Task<ClipboardTarget?> Result { get; }
+
+        internal LateCopy(IntPtr hwnd, ClipboardBackup backup, uint seq, TimeSpan remaining) =>
+            Result = WatchAsync(hwnd, backup, seq, remaining, _cts.Token);
+
+        public void Cancel() => _cts.Cancel();
+
+        private static async Task<ClipboardTarget?> WatchAsync(IntPtr hwnd, ClipboardBackup backup, uint seq, TimeSpan remaining, CancellationToken ct)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (sw.Elapsed < remaining && Native.GetClipboardSequenceNumber() == seq)
+            {
+                await Task.Delay(15);
+                // Once the user picked a snippet, any clipboard change is ours (pasting it), not the app's copy.
+                if (ct.IsCancellationRequested) return null;
+            }
+            if (ct.IsCancellationRequested || Native.GetClipboardSequenceNumber() == seq) return null;
+            return await ReadCopiedAsync(hwnd, backup);
+        }
     }
 
     public override async Task ApplyAsync(RewritePlan plan)

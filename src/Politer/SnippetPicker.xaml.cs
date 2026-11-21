@@ -97,7 +97,7 @@ public partial class SnippetPicker : Window
         if (s == null) return;
         if (s.IsEmpty)
         {
-            SetStatus($"“{s.Key}” has no value yet. Click ⚙ to set it.", error: true);
+            SetStatus($"“{s.Key}” has no value yet. Click the cog to set it.", error: true);
             return;
         }
         _done = true;

@@ -215,38 +215,27 @@ public partial class App : Application
 
             if (target == null)
             {
-                var (clipboardTarget, failure) = await ClipboardTarget.CaptureAsync(fg, () =>
-                {
-                    Log.Write("Waiting for the shortcut's keys to be released.");
-                    HintWindow.Display("Release the keys to continue…", TimeSpan.FromSeconds(10));
-                });
-                HintWindow.Dismiss();
+                var (clipboardTarget, failure, late) = await ClipboardTarget.CaptureAsync(fg);
                 if (clipboardTarget == null && failure == CaptureFailure.NothingCopied && _settings.SnippetsOnEmptySelection)
                 {
                     Log.Write($"Nothing selected in {process}; showing snippets.");
-                    ShowSnippetPicker(fg, process ?? "the app", Native.CaretPosition(fg), null);
+                    var picker = ShowSnippetPicker(fg, process ?? "the app", Native.CaretPosition(fg), null);
+                    if (late != null) _ = SwitchToRewriteIfCopiedLateAsync(picker, late, process);
                     return;
                 }
+                if (clipboardTarget == null && late != null) clipboardTarget = await late.Result;
                 if (clipboardTarget == null)
                 {
                     Log.Write($"Nothing captured from {process}: {failure}.");
-                    HintWindow.Display(failure switch
-                    {
-                        CaptureFailure.KeysHeld => "The keys were held too long. Press the shortcut once and let go.",
-                        CaptureFailure.FocusChanged => "The window changed before the text could be copied. Please try again.",
-                        _ => "No text was copied. Select some text, then press the shortcut.",
-                    }, HintDuration);
+                    HintWindow.Display(failure == CaptureFailure.FocusChanged
+                        ? "The window changed before the text could be copied. Please try again."
+                        : "No text was copied. Select some text, then press the shortcut.", HintDuration);
                     return;
                 }
                 target = clipboardTarget;
             }
 
-            Log.Write($"Rewrite requested in {process} via {target.GetType().Name}, {target.ModelText.Length} chars.");
-            string appName = target is OutlookTarget ? "Outlook" : process ?? "App";
-            _popup = new PopupWindow(target, _settings, _client, BuildOptions, () => _settings.Save(),
-                _settings.KeepHistory ? _history : null, appName);
-            _popup.Closed += (_, _) => _popup = null;
-            _popup.Show();
+            OpenRewritePopup(target, process);
         }
         catch (Exception ex)
         {
@@ -256,7 +245,31 @@ public partial class App : Application
         finally { _capturing = false; }
     }
 
-    private void ShowSnippetPicker(IntPtr window, string appName, Native.POINT? anchor, int? anchorTop)
+    private void OpenRewritePopup(RewriteTarget target, string? process)
+    {
+        Log.Write($"Rewrite requested in {process} via {target.GetType().Name}, {target.ModelText.Length} chars.");
+        string appName = target is OutlookTarget ? "Outlook" : process ?? "App";
+        _popup = new PopupWindow(target, _settings, _client, BuildOptions, () => _settings.Save(),
+            _settings.KeepHistory ? _history : null, appName);
+        _popup.Closed += (_, _) => _popup = null;
+        _popup.Show();
+    }
+
+    /// <summary>
+    /// The picker opens as soon as a quick Ctrl+C brings nothing. If a slow app's copy shows up a moment later,
+    /// there was a selection after all: swap the picker for the rewrite popup.
+    /// </summary>
+    private async Task SwitchToRewriteIfCopiedLateAsync(SnippetPicker picker, ClipboardTarget.LateCopy late, string? process)
+    {
+        picker.Closed += (_, _) => late.Cancel();
+        ClipboardTarget? target = await late.Result;
+        if (target == null || _picker != picker) return;
+        Log.Write($"Late copy from {process}; switching from snippets to rewrite.");
+        picker.Close();
+        OpenRewritePopup(target, process);
+    }
+
+    private SnippetPicker ShowSnippetPicker(IntPtr window, string appName, Native.POINT? anchor, int? anchorTop)
     {
         var picker = _picker = new SnippetPicker(SnippetStore.Load(), appName, anchor, anchorTop, _settings.SnippetInsertMode);
         picker.Closed += (_, _) => _picker = null;
@@ -283,6 +296,7 @@ public partial class App : Application
             }
         };
         picker.Show();
+        return picker;
     }
 
     private void OpenSnippets()

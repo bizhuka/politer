@@ -137,6 +137,43 @@ public static partial class Native
         U = new InputUnion { ki = new KEYBDINPUT { wScan = c, dwFlags = KEYEVENTF_UNICODE | (up ? KEYEVENTF_KEYUP : 0) } },
     };
 
+    private const uint KEYEVENTF_EXTENDEDKEY = 0x1;
+    /// <summary>An unassigned key: tapping it before Win/Alt goes up stops Start or the menu bar from opening.</summary>
+    private const ushort VK_MASK = 0xE8;
+    private static readonly (ushort Vk, bool Extended)[] Modifiers =
+    [
+        (0x5B, true), (0x5C, true),   // LWin, RWin
+        (0xA4, false), (0xA5, true),  // LAlt, RAlt
+        (0xA2, false), (0xA3, true),  // LCtrl, RCtrl
+        (0xA0, false), (0xA1, false), // LShift, RShift
+    ];
+
+    /// <summary>
+    /// Sends Ctrl+&lt;key&gt; even while the shortcut's keys are still physically held: the held modifiers are
+    /// released first, in the same atomic batch, so the app sees a plain Ctrl+C and not Win+Ctrl+C. No waiting
+    /// for the user to let go. A masking tap keeps Start / the menu bar from opening when Win or Alt goes up.
+    /// </summary>
+    public static void SendCtrlReleasingModifiers(char key)
+    {
+        var inputs = new List<INPUT>();
+        var held = Modifiers.Where(m => IsKeyDown(m.Vk)).ToList();
+        if (held.Any(m => m.Vk is 0x5B or 0x5C or 0xA4 or 0xA5))
+        {
+            inputs.Add(Key(VK_MASK, false));
+            inputs.Add(Key(VK_MASK, true));
+        }
+        foreach (var m in held) inputs.Add(Key(m.Vk, true, m.Extended));
+        ushort vk = key;
+        inputs.AddRange([Key(VK_CONTROL, false), Key(vk, false), Key(vk, true), Key(VK_CONTROL, true)]);
+        SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<INPUT>());
+    }
+
+    private static INPUT Key(ushort vk, bool up, bool extended) => new()
+    {
+        type = INPUT_KEYBOARD,
+        U = new InputUnion { ki = new KEYBDINPUT { wVk = vk, dwFlags = (up ? KEYEVENTF_KEYUP : 0) | (extended ? KEYEVENTF_EXTENDEDKEY : 0) } },
+    };
+
     public static bool IsKeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
     /// <summary>True while Win, Ctrl, Shift or Alt is down, when injected keys would combine into another shortcut.</summary>
