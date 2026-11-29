@@ -16,7 +16,7 @@ Uses the GitHub Copilot CLI you're already signed in to (`copilot login`).
 | Ctrl+Enter | Replace |
 | Ctrl+R | Retry |
 | Ctrl+Shift+C | Copy result and close |
-| Ctrl+M | Switch Haiku 5.5 ⇄ GPT-6 Luna |
+| Ctrl+M | Switch model (Sonnet 5.5 → Haiku 5.5 → GPT-6 Luna) |
 | Ctrl+D | Toggle change highlighting |
 | ↑ / ↓ | Previous instructions |
 | Esc | Close |
@@ -35,7 +35,7 @@ Settings: double-click the tray icon, or start Politer again.
 - **Other apps**: Ctrl+C → rewrite → Ctrl+V (plain text). Your clipboard is restored afterwards.
 - **AI**: one warm `copilot --acp` process with tools disabled, so a rewrite takes about 1.5–3 s instead of about 6 s for a cold CLI call. Every rewrite runs in a fresh session.
 
-Default model: `claude-haiku-5.5` (about 1.4 s, the most polite tone in tests). `gpt-6-luna` takes about 2.7 s and stays closer to the original wording.
+Default model: `claude-sonnet-5.5`. `claude-haiku-5.5` is faster (about 1.4 s, the most polite tone in tests). `gpt-6-luna` takes about 2.7 s and stays closer to the original wording.
 
 ## Build / run
 
