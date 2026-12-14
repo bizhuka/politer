@@ -16,7 +16,7 @@ Uses the GitHub Copilot CLI you're already signed in to (`copilot login`).
 | Ctrl+Enter | Replace |
 | Ctrl+R | Retry |
 | Ctrl+Shift+C | Copy result and close |
-| Ctrl+M | Switch model (Sonnet 5.5 → Haiku 5.5 → GPT-6 Luna) |
+| Ctrl+M | Switch model (Gemini 4 Hydrogen → Sonnet 5.5 → Haiku 5.5 → GPT-6 Luna) |
 | Ctrl+D | Toggle change highlighting |
 | ↑ / ↓ | Previous instructions |
 | Esc | Close |
@@ -33,9 +33,9 @@ Settings: double-click the tray icon, or start Politer again.
 
 - **Outlook (classic)**: reads the selection from the compose window's Word document over COM. Links and images become markers (`⟦L1⟧…⟦/L1⟧`, `⟦IMG1⟧`). The model must keep them, and they're checked afterwards with one automatic retry. The rewrite is then applied as a word-level diff, so unchanged words keep their formatting. Ctrl+Z undoes the whole rewrite in one step.
 - **Other apps**: Ctrl+C → rewrite → Ctrl+V (plain text). Your clipboard is restored afterwards.
-- **AI**: one warm `copilot --acp` process with tools disabled, so a rewrite takes about 1.5–3 s instead of about 6 s for a cold CLI call. Every rewrite runs in a fresh session.
+- **AI**: one warm `copilot --acp` process with tools and your own MCP servers disabled (that keeps each request at about 5k tokens instead of 27k), so a rewrite takes about 1–4.5 s depending on the model, instead of about 6 s or more for a cold CLI call. Every rewrite runs in a fresh session.
 
-Default model: `claude-sonnet-5.5`. `claude-haiku-5.5` is faster (about 1.4 s, the most polite tone in tests). `gpt-6-luna` takes about 2.7 s and stays closer to the original wording.
+Default model: `gemini-4-hydrogen` (about 3.5–4.5 s per rewrite in tests). `claude-sonnet-5.5` and `claude-haiku-5.5` take about 1–1.5 s (Haiku has the most polite tone in tests). `gpt-6-luna` takes about 1–2 s and stays closer to the original wording.
 
 ## Build / run
 

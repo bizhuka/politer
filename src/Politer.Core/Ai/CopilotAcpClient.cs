@@ -132,8 +132,7 @@ public sealed class CopilotAcpClient : IAsyncDisposable
     {
         var o = Options;
         Directory.CreateDirectory(o.WorkDir);
-        string args = $"--acp --model {Quote(o.Model)} --available-tools --no-custom-instructions --disable-builtin-mcps --no-color";
-        if (!string.IsNullOrWhiteSpace(o.ReasoningEffort)) args += $" --reasoning-effort {Quote(o.ReasoningEffort)}";
+        string args = BuildArguments(o, UserMcpServers());
 
         bool isScript = o.ExePath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) || o.ExePath.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
         var psi = new ProcessStartInfo
@@ -178,6 +177,47 @@ public sealed class CopilotAcpClient : IAsyncDisposable
         _spareSession = null;
         var reader = proc.StandardOutput;
         _ = Task.Run(() => ReadLoop(proc, reader));
+    }
+
+    /// <summary>
+    /// Command line for `copilot --acp`. Keeps every request small and quick:
+    /// `--available-tools=` (an explicitly empty list; a bare `--available-tools` means all tools)
+    /// drops ~22k tokens of tool definitions, and the user's own MCP servers are switched off because
+    /// Copilot waits for them on every turn (an unreachable one costs about a second each time).
+    /// </summary>
+    public static string BuildArguments(CopilotOptions o, IEnumerable<string> mcpServersToDisable)
+    {
+        var args = new StringBuilder($"--acp --model {Quote(o.Model)} --available-tools= --no-custom-instructions --disable-builtin-mcps --no-color");
+        foreach (var server in mcpServersToDisable)
+            args.Append($" --disable-mcp-server {Quote(server)}");
+        if (!string.IsNullOrWhiteSpace(o.ReasoningEffort)) args.Append($" --reasoning-effort {Quote(o.ReasoningEffort)}");
+        return args.ToString();
+    }
+
+    /// <summary>Names of the MCP servers in the user's Copilot config (`$COPILOT_HOME` or ~/.copilot).</summary>
+    public static IReadOnlyList<string> UserMcpServers(string? configPath = null)
+    {
+        configPath ??= Path.Combine(
+            Environment.GetEnvironmentVariable("COPILOT_HOME") is { Length: > 0 } home
+                ? home
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".copilot"),
+            "mcp-config.json");
+        try
+        {
+            if (!File.Exists(configPath)) return [];
+            var root = JsonNode.Parse(File.ReadAllText(configPath), documentOptions: new JsonDocumentOptions
+            {
+                CommentHandling = JsonCommentHandling.Skip,
+                AllowTrailingCommas = true,
+            });
+            return root?["mcpServers"] is JsonObject servers
+                ? servers.Select(kv => kv.Key).Where(name => name.Length > 0).ToList()
+                : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return []; // Unreadable config: Copilot just starts the servers as usual.
+        }
     }
 
     private void ReadLoop(Process proc, StreamReader reader)

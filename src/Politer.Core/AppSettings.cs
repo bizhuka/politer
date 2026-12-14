@@ -7,7 +7,7 @@ namespace Politer.Core;
 public sealed class AppSettings
 {
     public string Hotkey { get; set; } = "Win+Oem3";
-    public string Model { get; set; } = "claude-sonnet-5.5";
+    public string Model { get; set; } = "gemini-4-hydrogen";
     public string ReasoningEffort { get; set; } = "low";
     public string DefaultInstruction { get; set; } = PromptBuilder.DefaultInstruction;
     /// <summary>Start rewriting with the default instruction as soon as the popup opens.</summary>
@@ -26,10 +26,14 @@ public sealed class AppSettings
     /// <summary>Recent custom instructions, newest first (for ↑/↓ in the popup).</summary>
     public List<string> History { get; set; } = [];
 
-    public static readonly string[] KnownModels = ["claude-sonnet-5.5", "claude-haiku-5.5", "gpt-6-luna"];
+    public static readonly string[] KnownModels = ["gemini-4-hydrogen", "claude-sonnet-5.5", "claude-haiku-5.5", "gpt-6-luna"];
+
+    /// <summary>"low" is the lowest effort every model accepts (and the fastest); "none"/"minimal" are rejected by most.</summary>
+    public static readonly string[] KnownEfforts = ["low", "medium", "high"];
 
     public static string ModelLabel(string id) => id switch
     {
+        "gemini-4-hydrogen" => "Gemini 4 Hydrogen",
         "claude-sonnet-5.5" => "Sonnet 5.5",
         "claude-haiku-5.5" => "Haiku 5.5",
         "gpt-6-luna" => "GPT-6 Luna",
@@ -48,7 +52,12 @@ public sealed class AppSettings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new AppSettings();
+            {
+                var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new AppSettings();
+                // "none" used to be offered, but most models reject it and refuse to start a session.
+                if (!KnownEfforts.Contains(s.ReasoningEffort)) s.ReasoningEffort = "low";
+                return s;
+            }
         }
         catch { }
         return new AppSettings();

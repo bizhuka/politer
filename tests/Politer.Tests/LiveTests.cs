@@ -22,6 +22,7 @@ public class LiveTests(ITestOutputHelper output)
         model, "low", Path.Combine(Path.GetTempPath(), "politer-cli"));
 
     [Theory]
+    [InlineData("gemini-4-hydrogen")]
     [InlineData("claude-sonnet-5.5")]
     [InlineData("claude-haiku-5.5")]
     [InlineData("gpt-6-luna")]

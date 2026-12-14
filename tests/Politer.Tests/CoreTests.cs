@@ -135,3 +135,36 @@ public class PromptBuilderTests
         Assert.Contains(PromptBuilder.DefaultInstruction, PromptBuilder.Build("  ", "x", false));
     }
 }
+
+public class CopilotArgumentsTests
+{
+    [Fact]
+    public void Arguments_disable_all_tools_and_listed_mcp_servers()
+    {
+        string args = CopilotAcpClient.BuildArguments(new CopilotOptions("copilot", "gemini-4-hydrogen", "low", "."), ["abap-fs", "my server"]);
+        Assert.Contains("--available-tools= ", args); // a bare --available-tools would mean "all tools"
+        Assert.Contains("--disable-mcp-server abap-fs", args);
+        Assert.Contains("--disable-mcp-server \"my server\"", args);
+        Assert.Contains("--reasoning-effort low", args);
+    }
+
+    [Fact]
+    public void Reads_mcp_server_names_from_copilot_config()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"politer-mcp-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, """
+                {
+                  // comment
+                  "mcpServers": { "abap-fs": { "type": "http" }, "other": {}, },
+                }
+                """);
+            Assert.Equal(["abap-fs", "other"], CopilotAcpClient.UserMcpServers(path));
+            File.WriteAllText(path, "not json");
+            Assert.Empty(CopilotAcpClient.UserMcpServers(path));
+            Assert.Empty(CopilotAcpClient.UserMcpServers(path + ".missing"));
+        }
+        finally { File.Delete(path); }
+    }
+}

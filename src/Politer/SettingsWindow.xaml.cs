@@ -11,7 +11,6 @@ namespace Politer;
 
 public partial class SettingsWindow : Window
 {
-    private static readonly string[] Efforts = ["none", "low", "medium", "high"];
     private readonly AppSettings _settings;
     private readonly HistoryStore _history;
     private HotkeyGesture _hotkey;
@@ -33,7 +32,7 @@ public partial class SettingsWindow : Window
         HotkeyHint.Text = "Default is Win + ` (the key left of 1). If another app already uses it (e.g. Windows Terminal's quake mode), pick another.";
         foreach (var id in AppSettings.KnownModels)
             ModelPanel.Children.Add(Segment(AppSettings.ModelLabel(id), id, "model", id == settings.Model));
-        foreach (var effort in Efforts)
+        foreach (var effort in AppSettings.KnownEfforts)
             EffortPanel.Children.Add(Segment(effort, effort, "effort", effort == settings.ReasoningEffort));
         InstructionBox.Text = settings.DefaultInstruction;
         AutoRunBox.IsChecked = settings.AutoRun;
